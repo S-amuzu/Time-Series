@@ -1,0 +1,172 @@
+Exercise 4
+Exercise 4.1
+In this exercise, we would like to investigate the properties of an AR(1) process.
+a) Simulate a realisation of the process
+Xt = 0.8· Xt−1 + et
+with et an innovation process of length 1000.
+
+```{r}
+set.seed(123)   
+
+x <- arima.sim(
+  model = list(ar = 0.8),
+  n = 1000
+)
+
+plot(x, main = "Simulated AR(1) Process: Xt = 0.8Xt-1 + et")
+```
+b) Calculate the theoretical autocorrelation function and the plug-in estimator of
+the autocorrelation of the simulation results in a) and plot both curves for lags
+from 0 to 100.
+Theoretical ACF for AR(1)
+```{r}
+theoretical_acf <- ARMAacf(ar = 0.8, lag.max = 100) # p(k) = 0.8^k
+theoretical_acf
+```
+
+Sample ACF (plug-in estimator)
+```{r}
+sample_acf <- acf(x, plot = FALSE, lag.max = 100)$acf
+sample_acf
+```
+sample_acf becomes a vector containing the estimated autocorrelation values from your simulated data, for lags 0–100. 
+
+Since we have simulated time series process, the plug-in estimator estimates the autocorrelation (direct and indirect relationships) and partial autocorrelation (direct)
+
+c) What is the functional dependence of the theoretical autocorrelation function
+on the lag k and α1 = 0.8?
+Answer: The theoretical ACF of the AR(1) process with α₁ = 0.8 is
+p(k) = 0.8^k, an exponential decay that depends on the lag k.
+
+d) Now compare the theoretical partical autocorrelation function with the estima-
+ted version for the simulated process. Which particularity do you observe for
+the two representations?
+
+```{r}
+# theoretical pacf 
+theoretical_pacf <- ARMAacf(ar = 0.8, lag.max = 100, pacf = TRUE)
+theoretical_pacf
+
+#Sample pacf (plug-in estimator)
+sample_pacf <- pacf(x, plot = FALSE, lag.max = 100)$acf
+sample_pacf
+
+```
+The difference between the theoretical pacf and the plug-in estimator of pacf is that the Theoretical PACF has a perfect cut-off at lag p which is 1 in this case,
+while the sample PACF approximates this pattern but includes small random noise.
+
+Exercise 4.2
+An analytical device measures the creatine concentration of human muscular tissue.
+In this exercise, we would like to check whether it is operating correctly, i.e. the mea-
+sured values does not depend on the measuring instance.
+
+A sample with known concentration is split into 157 samples and measured by the
+device one after the other. You can find them in the data under
+http://stat.ethz.ch/Teaching/Datasets/WBL/kreatin.dat.
+
+In this exercise, we focus only on the variable "gehalt"(content) in the data.
+a) Which stochastic model should this series of data follow if the machine is wor-
+king correctly?
+Answer: It should follow a stationary process (white noise) with a constant mean, variance and a covariance that depends on the lag and not the time. With no autocorrelation. 
+
+```{r}
+# Read data from the URL
+url <- "http://stat.ethz.ch/Teaching/Datasets/WBL/kreatin.dat"
+kreatin <- read.table(url, header = TRUE)
+
+# Check structure
+str(kreatin)
+head(kreatin)
+
+# we only need the variable "gehalt"(content)
+gehalt <- kreatin$gehalt
+```
+b) Use the time series plot, the autocorrelations (and the partial autocorrelations)
+to determine whether these data fit the ideal model found in Part a) or not.
+
+Time Series plot 
+```{r}
+plot(gehalt, type = "l",
+     main = "Creatine measurements over time",
+     xlab = "Measurement index", ylab = "Gehalt")
+abline(h = mean(gehalt), col = "red", lty = 2)
+```
+No trend or seasonality, mean is roughly constant and variability is stable. 
+
+Check whether there is autocorrelation 
+```{r}
+acf(gehalt, lag.max = 30,
+    main = "ACF of creatine measurements")
+```
+Some lags are outside confidence bands, this machine is not producing independent values. This violates the white noise assumption. 
+
+Check partial autocorrelation
+```{r}
+# PACF
+pacf(gehalt, lag.max = 30, main = "PACF of creatine measurements")
+```
+This also shows spikes above confidence bands, therefore this machine shows some dependence as shown by the ACF. 
+
+Exercise 4.3
+In this exercise, we consider two time series ts1 and ts2, which putatively were
+created by an AR process. You may download the data from
+http://stat.ethz.ch/Teaching/Datasets/WBL/ts_S3_A2.dat
+
+```{r}
+# Load the data
+url <- "http://stat.ethz.ch/Teaching/Datasets/WBL/ts_S3_A2.dat"
+ts_data <- read.table(url, header = TRUE)
+
+# Check structure
+str(ts_data)
+head(ts_data)
+```
+```{r}
+ts1 <- ts_data$ts1
+ts2 <- ts_data$ts2
+```
+
+a) Visualise both time series. Are both time series stationary? What is their mean?
+
+```{r}
+par(mfrow = c(2, 1))   # 2 rows, 1 column for plots
+
+plot(ts1, type = "l", main = "Time Series ts1",
+     xlab = "Time", ylab = "Value")
+
+plot(ts2, type = "l", main = "Time Series ts2",
+     xlab = "Time", ylab = "Value")
+
+```
+ts1 seems to be stationary because it fluctuates around the mean, the variance seems to be constant and there is no trend or seasonality 
+
+ts2 does not seem to have a constant mean and shows a change in variance 
+
+Mean of both Time series 
+```{r}
+mean_ts1 <- mean(ts1)
+mean_ts2 <- mean(ts2)
+
+mean_ts1
+mean_ts2
+```
+
+b) Consider the (partial) autocorrelation function and decide whether the two ti-
+me series can be generated by an AR process. If yes, what is the order of the
+respective AR process?
+PACF ts1
+```{r}
+# PACF ts1
+pacf(ts1, lag.max = 30, main = "PACF of ts1")
+```
+AR(1), AR(2) or AR(7). Further tests can be done to identify which AR(p) model best fits this data. 
+
+PACF ts2
+```{r}
+pacf(ts2, lag.max = 30, main = "PACF of ts2")
+```
+AR(4) process, clear cut-off after p = 4. 
+
+
+
+

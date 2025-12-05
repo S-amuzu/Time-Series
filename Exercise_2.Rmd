@@ -1,0 +1,197 @@
+Load Libraries 
+```{r}
+library(forecast)   # for STL and time series tools
+library(ggplot2)    
+library(zoo)
+```
+
+
+
+
+
+Exercise 2
+
+Exercise 2.1
+
+Remove the linear trend by applying backward differencing on timeseries created
+from the following models:
+a) Xt ∼ 0.5t + 1 + Ut where Ut ∼ U(−1, 1)
+b) Xt ∼ 2t2 + 3t− 1 + Ut where Ut ∼ U(−200, 200)
+Plot the results. Also compare the length of the different time series and transforma-
+tions.
+```{r}
+set.seed(123) # make results reproducible
+
+# Build a time index of 100 points
+t <- 1:100
+
+
+# (a) X_t = 0.5*t + 1 + U_t,  U_t ~ U(-1,1)
+
+# generate the series generates 100 random noise values 
+#from a uniform distribution between -1 and 1.
+x1  <- 0.5*t + 1 + runif(100, -1, 1) 
+ts1 <- ts(x1)                         # make it a time-series object
+
+dx1 <- diff(ts1, differences = 1)     # backward first difference: X_t - X_{t-1}
+
+# (b) X_t = 2*t^2 + 3*t - 1 + U_t,  U_t ~ U(-200,200)
+
+x2  <- 2*t^2 + 3*t - 1 + runif(100, -200, 200)
+ts2 <- ts(x2)
+
+# first difference (removes 1 power of t)
+dx2  <- diff(ts2, differences = 1) 
+
+# second difference (removes the remaining trend)
+ddx2 <- diff(ts2, differences = 2) 
+
+
+# Length comparison
+length(ts1)
+length(dx1)
+length(ts2)
+length(dx2)
+length(ddx2)
+
+```
+Interpretation: Differencing reduces the length of the time series process. 
+
+
+
+Plots 
+```{r}
+
+# Plots
+
+op <- par(mfrow = c(2,3), mar = c(4,4,2,1))
+
+plot(ts1, main="(a) Original (linear trend)", ylab="X_t", xlab="t")
+plot(dx1, main="(a) First difference (flat mean)", ylab="ΔX_t", xlab="t")
+abline(h = mean(dx1), col="red", lty=2)
+
+plot(ts2, main="(b) Original (quadratic trend)", ylab="X_t", xlab="t")
+plot(dx2, main="(b) First difference (still linear trend)", ylab="ΔX_t", xlab="t")
+plot(ddx2, main="(b) Second difference (trend removed)", ylab="Δ²X_t", xlab="t")
+abline(h = mean(ddx2), col="red", lty=2)
+
+par(op)
+
+```
+
+Exercise 2.2
+
+We reconsider the data set from exercise 1.2 about residential construction in the USA
+from January 1966 to December 1974.
+a) Decompose the time series in trend, seasonal component and remainder using
+the non-parametric STL method, and plot the results.
+b) The special filter Yt = 1/24 (Xt−6 + 2Xt−5 +... + 2Xt +... + Xt+6) can be used for
+computing a trend estimate. Plot this, the STL trend and the data in a single
+plot. What are the differences between the two methods?
+c) Try to remove the trend and seasonal effects by computing differences. After
+removing seasonal effects, choose some linear trend elimination method and
+plot the outcome.
+
+```{r}
+# Read the data from the text file
+hstart <- read.table("https://stat.ethz.ch/Teaching/Datasets/WBL/hstart.dat")
+
+# Build monthly time-series starting Jan 1966
+hstart_ts <- ts(hstart[[1]], start = c(1966, 1), frequency = 12)
+
+# Check the first few values
+head(hstart)
+```
+
+```{r}
+plot(hstart_ts, main = "U.S. Residential Construction (1966–1974)",
+     ylab = "Construction Index", xlab = "Year", col = "steelblue", lwd = 2)
+```
+
+```{r}
+# a) STL decomposition (Trend + Season + Remainder)
+
+stl_fit <- stl(hstart_ts, s.window = "periodic")   # non-parametric STL method
+plot(stl_fit, main = "STL Decomposition of Residential Construction")
+
+# STL automatically splits the series into: trend, seasonal and remainder
+```
+
+
+```{r}
+# b) Compute trend using the special filter
+
+# STL trend
+stl_fit   <- stl(hstart_ts, s.window = "periodic")
+trend_stl <- stl_fit$time.series[, "trend"]
+
+# 13-month weighted moving-average trend
+w <- c(1, rep(2,5), 2, rep(2,5), 1) / 24
+trend_ma <- stats::filter(hstart_ts, filter = w, sides = 2)
+
+# Compare
+plot(hstart_ts, type = "l", col = "gray40", lwd = 1.5,
+     main = "Trend: STL (red) vs Weighted Filter (blue)")
+lines(trend_stl, col = "red",  lwd = 2)
+lines(trend_ma,  col = "blue", lwd = 2, lty = 2)
+legend("topleft", c("Data","STL trend","Weighted filter"),
+       col = c("gray40","red","blue"), lty = c(1,1,2), bty = "n")
+
+# STL trend = smooth and adaptive (handles changes better)
+# Filter trend = fixed window (smoother but lags slightly)
+```
+
+```{r}
+# c) Remove seasonal effects (12-month seasonal difference)
+x_seasdiff <- diff(hstart_ts, lag = 12)
+plot(x_seasdiff, main = "After seasonal differencing (lag 12)", ylab = "X_t - X_{t-12}",
+     xlab = "Year", col = "steelblue")
+```
+
+```{r}
+# Seasonal differencing (remove yearly seasonality)
+x_seasdiff <- diff(hstart_ts, lag = 12)
+
+# First difference (remove remaining linear trend)
+x_clean <- diff(x_seasdiff, lag = 1)
+
+# Plot the final (roughly stationary) series
+plot(x_clean, main = "After removing seasonality and trend",
+     ylab = "Δ(X_t - X_t-12)", col = "darkgreen"); abline(h = 0, lty = 2)
+
+```
+Exercise 2.3
+
+To test ideas and algorithms, R comes with built-in data sets. The data used in this
+exercise is called co2 and contains atmospheric concentrations of CO2 in parts per
+million. In the R-hints below is shown how to load the data into R.
+Use backward differencing on the co2 data to abolish the seasonality effect. Figure
+out what value for the lag is to choose for an optimum reduction of the seasonality?
+What happens if you choose other values for the lag?
+
+```{r}
+data(co2)
+plot(co2, main = "co2 data")
+```
+```{r}
+
+
+# Remove seasonality using backward differencing
+# The CO2 data are monthly, so lag = 12 (one year)
+co2_diff12 <- diff(co2, lag = 12)
+
+# Plot the seasonally differenced data
+plot(co2_diff12, main = "CO2 after seasonal differencing (lag = 12)", col = "darkgreen")
+
+# Step 2: Compare with other lag values
+co2_diff6 <- diff(co2, lag = 6)
+co2_diff3 <- diff(co2, lag = 3)
+
+# Plot all three for comparison
+par(mfrow = c(3,1))
+plot(co2, main = "Original", col = "gray40")
+plot(co2_diff12, main = "Lag = 12 (removes yearly seasonality)", col = "darkgreen")
+plot(co2_diff6, main = "Lag = 6 (partial / incorrect removal)", col = "red")
+par(mfrow = c(1,1))
+```
+
